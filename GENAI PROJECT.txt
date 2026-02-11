@@ -1,0 +1,52 @@
+!pip install transformers accelerate torch --quiet
+from transformers import AutoTokenizer, AutoModelForCausalLM
+import torch
+import re
+
+model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+model = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    torch_dtype=torch.float16,
+    device_map="auto"
+)
+
+print("🤖 Smart GenAI Ready! Type 'exit' to stop.")
+
+def is_math_query(text):
+    return bool(re.fullmatch(r"[0-9+\-*/(). ]+", text.strip()))
+
+while True:
+    user_input = input("You: ")
+
+    if user_input.lower() == "exit":
+        print("AI: Goodbye 👋")
+        break
+
+    # 🔢 Math handling
+    if is_math_query(user_input):
+        try:
+            result = eval(user_input)
+            print("AI:", result)
+        except:
+            print("AI: Invalid mathematical expression.")
+        continue
+
+   
+    prompt = f"<|user|>\n{user_input}\n<|assistant|>"
+
+    inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+
+    outputs = model.generate(
+        **inputs,
+        max_new_tokens=150,
+        do_sample=False
+    )
+
+    response = tokenizer.decode(outputs[0], skip_special_tokens=True)
+
+    # Remove prompt from output
+    response = response.split(user_input)[-1].strip()
+
+    print("AI:", response)
